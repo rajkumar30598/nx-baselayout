@@ -1,107 +1,178 @@
-# New Nx Repository
+# Nx Fullstack — Enterprise Base Architecture
 
-<a alt="Nx logo" href="https://nx.dev" target="_blank" rel="noreferrer"><img src="https://raw.githubusercontent.com/nrwl/nx/master/images/nx-logo.png" width="45"></a>
+A reusable, enterprise-grade Nx workspace: **Next.js** (frontend) + **NestJS**
+(backend) + a **shared, themeable design system** with **zero hardcoded design
+values**. Storybook documents the UI library; every component consumes semantic
+design tokens only.
 
-✨ Your new, shiny [Nx workspace](https://nx.dev) is ready ✨.
+## Tech stack
 
-[Learn more about this workspace setup and its capabilities](https://nx.dev/docs/technologies/typescript/introduction?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects) or run `npx nx graph` to visually explore what was created. Now, let's get you up to speed!
-🚀 If you haven't connected to Nx Cloud yet, [complete your setup here](https://cloud.nx.app/get-started). Get faster builds with remote caching, distributed task execution, and self-healing CI. [See how your workspace can benefit](#nx-cloud).
-## Generate a library
+| Area        | Choices                                                                                                           |
+| ----------- | ----------------------------------------------------------------------------------------------------------------- |
+| Apps        | Next.js 16 (App Router), NestJS 11                                                                                |
+| UI          | Tailwind CSS v4, shadcn-style components, Radix UI, CVA, clsx, tailwind-merge, tailwindcss-animate, Lucide        |
+| Tooling     | Nx 23, TypeScript, ESLint (flat config + module boundaries), Prettier, Husky, lint-staged, Commitlint, Changesets |
+| Testing     | Vitest + React Testing Library, Playwright (e2e), Storybook                                                       |
+| Pkg manager | pnpm (workspaces)                                                                                                 |
 
-```sh
-npx nx g @nx/js:lib packages/pkg1 --publishable --importPath=@my-org/pkg1
-```
-
-## Run tasks
-
-To build the library use:
-
-```sh
-npx nx run pkg1:build
-```
-
-To run any task with Nx use:
-
-```sh
-npx nx run <project-name>:<target>
-```
-
-These targets are either [inferred automatically](https://nx.dev/docs/concepts/inferred-tasks?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects) or defined in the `project.json` or `package.json` files.
-
-[More about running tasks in the docs &raquo;](https://nx.dev/docs/features/run-tasks?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects)
-
-## Versioning and releasing
-
-To version and release the library use
+## Structure
 
 ```
-npx nx release
+apps/
+├── frontend/web-app/     # Next.js app — owns business logic, layouts, composition
+└── backend/core-api/     # NestJS API
+
+e2e/
+├── frontend/web-app-e2e/ # Playwright e2e for the web app
+└── backend/core-api-e2e/ # e2e for the API
+
+libs/
+├── ui/      # @org/ui — the design system, one package with subpaths:
+│            #   @org/ui                → presentation-only components + `cn`
+│            #   @org/ui/icons          → Lucide re-export (single icon source)
+│            #   @org/ui/theme          → semantic tokens, themes, no-flash script, CSS generator
+│            #   @org/ui/design-tokens  → primitive tokens (raw values)
+│            #   @org/ui/styles/*       → Tailwind entry + generated CSS variables
+│            #   (Storybook lives here)
+└── types/   # @org/types — one package with subpaths:
+             #   @org/types/common          → shared types (FE & BE; bare @org/types is an alias)
+             #   @org/types/frontend | /backend → frontend- / backend-only types
+             #   @org/types/constants       → shared runtime constants
 ```
 
-Pass `--dry-run` to see what would happen without actually releasing the library.
+Two shared packages, everything exposed via subpaths. Runtime config is
+**app-local** (each app's `src/config/`), not a shared lib.
 
-[Learn more about Nx release &raquo;](https://nx.dev/docs/features/manage-releases?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects)
+### Architecture rules (enforced by `@nx/enforce-module-boundaries`)
 
-## Keep TypeScript project references up to date
+- **Apps** compose everything (`type:app` → ui / util).
+- **UI** (`type:ui`, `@org/ui`) is the design system: presentation components plus
+  the token/theme/icon foundation (each on its own subpath). Components are props
+  in, events out — no API calls, routing, auth, or business logic. UI may depend
+  only on `type:util` (`@org/types`).
+- **Utilities** (`type:util`, `@org/types`) are leaves — types + constants only.
+- No library may import an application.
 
-Nx automatically updates TypeScript [project references](https://www.typescriptlang.org/docs/handbook/project-references.html) in `tsconfig.json` files to ensure they remain accurate based on your project dependencies (`import` or `require` statements). This sync is automatically done when running tasks such as `build` or `typecheck`, which require updated references to function correctly.
+## Design system
 
-To manually trigger the process to sync the project graph dependencies information to the TypeScript project references, run the following command:
+**Primitive tokens** (`@org/ui/design-tokens`) hold every raw value — colors,
+spacing, typography, radius, shadow, motion, opacity, breakpoints, z-index.
 
-```sh
-npx nx sync
+**Semantic tokens** (`@org/ui/theme`) map primitives onto meaning — `primary`,
+`background`, `surface`, `border`, `success`, `danger`, `text-primary`, … These
+are the **only** tokens components consume.
+
+```
+design-tokens → theme → CSS variables → Tailwind → UI components → app
 ```
 
-You can enforce that the TypeScript project references are always in the correct state when running in CI by adding a step to your CI job configuration that runs the following command:
+Themes ship as CSS-variable blocks generated from the TypeScript definitions:
 
-```sh
-npx nx sync:check
+```bash
+pnpm tokens:build   # regenerates libs/ui/src/theme/styles/themes.generated.css
 ```
 
-[Learn more about nx sync](https://nx.dev/reference/nx-commands#sync)
+Tailwind maps each variable to a utility via `@theme inline` in
+`libs/ui/src/theme/styles/theme.css`, so `bg-primary`, `text-muted-foreground`,
+`rounded-lg` etc. always follow the active theme.
 
-## Nx Cloud
+`@org/ui` ships each concern on its own subpath (`@org/ui`, `/icons`, `/theme`,
+`/design-tokens`, `/styles/*`) as separate build entries. The `theme` and
+`design-tokens` entries are **server-safe** (no `"use client"` banner) because
+the app's `layout.tsx` and the `tokens:build` script run them at server/build
+time; components and icons are client entries. See `CLAUDE.md` before adding a
+new `@org/ui` subpath.
 
-Nx Cloud ensures a [fast and scalable CI](https://nx.dev/nx-cloud?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects) pipeline. It includes features such as:
+## Theming
 
-- [Remote caching](https://nx.dev/docs/features/ci-features/remote-cache?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects)
-- [Task distribution across multiple machines](https://nx.dev/docs/features/ci-features/distribute-task-execution?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects)
-- [Automated e2e test splitting](https://nx.dev/docs/features/ci-features/split-e2e-tasks?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects)
-- [Task flakiness detection and rerunning](https://nx.dev/docs/features/ci-features/flaky-tasks?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects)
+Built-in themes: **light**, **dark**, **corporate**, **ocean** (add brand themes
+in `libs/ui/src/theme/themes/themes.ts` — nothing downstream changes).
 
-### Set up CI (non-Github Actions CI)
+Switching a theme only toggles `data-theme` on `<html>`; no component ever
+changes. The web app wraps this in a `ThemeProvider` (composition lives in the
+app) and injects a no-flash script in `layout.tsx`.
 
-**Note:** This is only required if your CI provider is not GitHub Actions.
+## API & data flow
 
-Use the following command to configure a CI workflow for your workspace:
+The backend is the **NestJS `@org/core-api` app** (there is no Next.js API
+route). Shared request/response contracts live in `@org/types`, so the API and
+the web client can never drift.
 
-```sh
-npx nx g ci-workflow
+```
+@org/types (contracts)
+   ├── apps/backend/core-api   implements + validates them (DTOs, ValidationPipe)
+   └── apps/frontend/web-app   consumes them through a typed services layer
 ```
 
-[Learn more about Nx on CI](https://nx.dev/docs/features/ci-features?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects)
+**API** (`apps/backend/core-api`, mounted under `/api`, default port `3333`):
 
-## Install Nx Console
+| Method | Route         | Description |
+| ------ | ------------- | ----------- |
+| GET    | `/api/health` | Liveness    |
 
-Nx Console is an editor extension that enriches your developer experience. It lets you run tasks, generate code, and improves code autocompletion in your IDE. It is available for VSCode and IntelliJ.
+Add new resources as NestJS modules under `apps/backend/core-api/src/app/`.
 
-[Install Nx Console &raquo;](https://nx.dev/docs/getting-started/editor-setup?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects)
+**Web services layer** (`apps/frontend/web-app/src`):
 
-## 🔗 Learn More
+```
+http/http-client.ts   # typed axios wrapper: base URL, JSON, HttpError, interceptors
+services/
+├── health/
+│   ├── health.service.ts   # HttpHealthService implements @org/types/frontend HealthService
+│   └── index.ts
+└── index.ts                # registry → `services.health`
+```
 
-- [Nx Documentation](https://nx.dev/docs)
-- [Crafting Your Workspace Tutorial](https://nx.dev/docs/getting-started/tutorials/crafting-your-workspace)
-- [Module Boundaries](https://nx.dev/docs/features/enforce-module-boundaries)
-- [Releasing Packages](https://nx.dev/docs/features/manage-releases)
-- [Nx Plugins](https://nx.dev/docs/concepts/nx-plugins)
-- [Nx Cloud](https://nx.dev/nx-cloud)
+Consumers depend on the **interface** (from `@org/types/frontend`), not the
+implementation:
 
-## 💬 Community
+```ts
+import { services } from '@/services';
+const status = await services.health.check();
+```
 
-Join the Nx community:
+The API base URL comes from `getApiBaseUrl()` in the web app's own
+`src/config/` (`NEXT_PUBLIC_API_URL`, default `http://localhost:3333/api`).
+Runtime config is app-local — each app owns its `src/config/` rather than a
+shared lib. Run both apps with `pnpm dev:api` and `pnpm dev`.
 
-- [Discord](https://go.nx.dev/community)
-- [X (Twitter)](https://twitter.com/nxdevtools)
-- [LinkedIn](https://www.linkedin.com/company/nrwl)
-- [YouTube](https://www.youtube.com/@nxdevtools)
-- [Blog](https://nx.dev/blog)
+## Common commands
+
+```bash
+pnpm dev                 # run the Next.js app
+pnpm dev:api             # run the NestJS API
+pnpm storybook           # UI library Storybook
+pnpm build               # build everything
+pnpm test                # unit tests (Vitest)
+pnpm lint                # ESLint (incl. module boundaries)
+pnpm typecheck           # tsc project references
+pnpm e2e                 # Playwright
+pnpm affected            # lint+typecheck+test+build on affected projects
+pnpm changeset           # record a version bump for the libs
+```
+
+Prefer running through Nx (`pnpm nx <target> <project>`) to benefit from caching
+and the task graph.
+
+## Component standard
+
+Every UI component follows a 7-file layout (see `libs/ui/src/components/Button`):
+
+```
+Button/
+├── Button.tsx          # component (forwardRef, props in / events out)
+├── Button.types.ts     # public props
+├── Button.styles.ts    # CVA variants (semantic tokens only)
+├── Button.stories.tsx  # Storybook: variants, sizes, states, a11y, playground
+├── Button.test.tsx     # Vitest + RTL
+├── README.md           # usage + props + theming notes
+└── index.ts            # barrel
+```
+
+Reference components included: **Button, Input, Badge, Card**. Replicate the
+pattern for the rest of the catalog.
+
+## Git hooks
+
+- **pre-commit** → `lint-staged` (Prettier + ESLint `--fix` on staged files)
+- **commit-msg** → Commitlint (Conventional Commits with workspace scopes)

@@ -1,0 +1,15 @@
+/*
+ * Web app stylesheet entry.
+ *
+ * 1. Pull in the shared design-system Tailwind layer via the `@org/ui`
+ *    package export (Tailwind + per-theme CSS variables + semantic token →
+ *    utility mapping).
+ * 2. Register the shared UI library as a content source so Tailwind generates
+ *    the classes used inside its components. It's referenced by package name
+ *    through node_modules (Tailwind's idiom for scanning a dependency).
+ *
+ * This app's own files under `src/` are auto-detected — no @source needed.
+ */
+@import '@org/ui/styles/theme.css';
+
+@source '../../node_modules/@org/ui/src';

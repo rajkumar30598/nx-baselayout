@@ -1,0 +1,20 @@
+{
+  "name": "@org/web-app",
+  "version": "0.0.1",
+  "private": true,
+  "dependencies": {
+    "next": "~16.1.6",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "axios": "^1.16.1",
+    "@org/ui": "workspace:*",
+    "@org/types": "workspace:*"
+  },
+  "nx": {
+    "tags": [
+      "type:app",
+      "scope:web"
+    ],
+    "name": "@org/web-app"
+  }
+}
