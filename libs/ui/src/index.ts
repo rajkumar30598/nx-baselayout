@@ -10,3 +10,6 @@ export * from './components/Button/index.js';
 export * from './components/Badge/index.js';
 export * from './components/Input/index.js';
 export * from './components/Card/index.js';
+export * from './components/AppHeader/index.js';
+export * from './components/AppFooter/index.js';
+export * from './components/SideNav/index.js';

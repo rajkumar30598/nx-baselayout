@@ -169,8 +169,10 @@ Button/
 └── index.ts            # barrel
 ```
 
-Reference components included: **Button, Input, Badge, Card**. Replicate the
-pattern for the rest of the catalog.
+Reference components included: **Button, Input, Badge, Card**, plus reusable app
+chrome — **AppHeader, AppFooter, SideNav** (prop-driven so any app can reuse
+them; routing/auth/theme are injected via props). Replicate the pattern for the
+rest of the catalog.
 
 ## Git hooks
 

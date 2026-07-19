@@ -19,6 +19,10 @@ directly, and never hardcode a hex/px/rem in a component.
 
 - **Component** → `src/components/<Name>/` (7-file layout — see `components/Button`),
   re-export from `src/index.ts`.
+- **App chrome** (header / footer / side-nav) → also a component here, but
+  **prop-driven**: keep routing/auth/context out and inject them (`LinkComponent`,
+  `activeHref`, `onMenuClick`/`onClose`, `children` slots). See `AppHeader`,
+  `AppFooter`, `SideNav`; apps consume them via thin wrappers.
 - **Primitive token** → `src/design-tokens/primitives/<group>/`, re-export up to
   `src/design-tokens/index.ts`.
 - **Semantic token** → `src/theme/semantic-tokens/`, then map it in

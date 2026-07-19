@@ -267,11 +267,22 @@ composition, never a second copy of a shared component.
 Decision rule — where does a component go?
 
 - **Generic + presentation-only** (props in, events out; no data fetching,
-  routing, auth, or app context) → `@org/ui`. Examples: `Modal`, `Table`,
-  `Tabs`, `Select`, `Avatar`, `Tooltip`, `Dropdown`, `Pagination`.
-- **App-specific / composed** (wires context, services, routing, or app data) →
-  the app under `features/<domain>/components/` or app-wide `components/`.
-  Examples here: `theme-switcher` (uses theme context), `users-panel` (fetches).
+  routing, auth, or app context) → `@org/ui`. Examples: `Button`, `Card`,
+  `Modal`, `Table`, `Tabs`, `Select`, `Tooltip`, `Pagination`, and the reusable
+  app-shell chrome `AppHeader` / `AppFooter` / `SideNav`.
+- **App chrome that needs routing/auth/context → SPLIT it, don't keep it in the
+  app.** Put the presentational shell in `@org/ui` as a **prop-driven** component
+  and inject the app concerns from a thin app wrapper. `@org/ui` must never import
+  `next/*`, app providers, `services`, or auth — pass them in: a link via a
+  `LinkComponent` prop (defaults to `<a>`), the active route as `activeHref`,
+  drawer state + callbacks (`onMenuClick`, `onClose`), and controls as
+  `children`/slots. Example: `@org/ui`'s `AppHeader`/`SideNav` + the web app's
+  thin `app-header`/`app-sidebar` wrappers that inject `<Link>`, `usePathname`,
+  `useSidebar`, and `clearAuthToken`. This is how header/footer/side-nav become
+  reusable across apps.
+- **Truly app-specific / composed** (no generic shell to extract) → the app under
+  `features/<domain>/components/` or app-wide `components/`. Examples:
+  `theme-switcher` (uses theme context), `users-panel` (fetches).
 - When an app component grows generic and is (or will be) needed by another
   feature/app, **promote it into `@org/ui`** and import it back.
 - New `@org/ui` component follows the lib's conventions: own `PascalCase` folder

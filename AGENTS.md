@@ -106,8 +106,15 @@ Rules of thumb:
   presentational component lives **only** in `@org/ui` (`libs/ui/src/components/`)
   and is imported from `@org/ui`. Never re-implement, copy, or fork a common
   component inside an app — if it's generic, add/extend it in `@org/ui` and import
-  it back. Apps hold only app-specific composition (chrome, feature layouts that
-  wire context/services), never a second copy of a shared component.
+  it back. Apps hold only app-specific composition (feature layouts that wire
+  context/services), never a second copy of a shared component.
+- **App chrome (header / footer / side-nav) is reusable — SPLIT it**: the
+  presentational shell lives in `@org/ui` as a **prop-driven** component
+  (`AppHeader`, `AppFooter`, `SideNav`); the app keeps only a thin wrapper that
+  injects routing/auth/context. `@org/ui` never imports `next/*`, app providers,
+  `services`, or auth — pass them in: a `LinkComponent` prop (defaults to `<a>`),
+  `activeHref`, drawer state + `onMenuClick`/`onClose`, and controls as
+  `children`/slots. (See the web app's `app-header`/`app-sidebar` wrappers.)
 - **Every `@org/ui` component ships a Storybook story for standalone check**: a
   `<Name>.stories.tsx` is **mandatory** (part of the 7-file layout), covering
   variants, sizes, states and a playground so the component can be developed and
@@ -145,6 +152,8 @@ token / theme / icon foundation, each on its own subpath. All of it lives under
 
 - **New component** → `components/<Name>/` (7-file layout, incl. a **mandatory**
   `<Name>.stories.tsx` for standalone Storybook check), re-export from `src/index.ts`.
+  Reusable app chrome lives here too — `AppHeader`, `AppFooter`, `SideNav` are
+  prop-driven (routing/auth/context injected), consumed via thin app wrappers.
 - **New icon** → nothing to add (whole Lucide set is re-exported); edit `icons/` only to wrap/alias.
 - **New primitive token** → `design-tokens/primitives/<group>/`, re-export up to `design-tokens/index.ts`.
 - **New semantic token** → `theme/semantic-tokens/`, then map it in `theme/styles/theme.css` (`@theme inline`).
